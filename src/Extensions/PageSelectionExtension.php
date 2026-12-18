@@ -192,7 +192,7 @@ class PageSelectionExtension extends Extension
      * Modify the query that returns the banner to be visible to the public user.
      * This method applies the visibility mode logic for banners:
      * - All: visible everywhere
-     * - Include: visible only on selected pages/dataobjects
+     * - Include: visible only on selected pages/dataobjects, or everywhere when none are selected
      * - Exclude: visible everywhere except selected pages/dataobjects
      *
      * @param DataList $query The original query (passed by reference)
@@ -220,7 +220,7 @@ class PageSelectionExtension extends Extension
 
         $query = $this->applyIncludeJoin($query, $joinInfo, $pageId);
         $query = $this->applyExcludeJoin($query, $joinInfo, $pageId);
-        $query = $this->applyVisibilityWhere($query);
+        $query = $this->applyVisibilityWhere($query, $joinInfo);
 
         return $query;
     }
@@ -314,14 +314,24 @@ class PageSelectionExtension extends Extension
     /**
      * Apply WHERE logic for visibility mode.
      */
-    private function applyVisibilityWhere(DataList $query): DataList
+    private function applyVisibilityWhere(DataList $query, array $joinInfo): DataList
     {
         $includeAlias = 'SB_Include';
         $excludeAlias = 'SB_Exclude';
+        $anyAlias = 'SB_Any';
 
         return $query->whereAny([
             'VisibilityMode = ?' => self::VISIBILITY_ALL,
-            sprintf('VisibilityMode = ? AND %s.ID IS NOT NULL', $includeAlias) => self::VISIBILITY_INCLUDE,
+            sprintf(
+                'VisibilityMode = ? AND (%s.ID IS NOT NULL ' .
+                'OR NOT EXISTS (SELECT 1 FROM "%s" %s WHERE %s.%s = "%s"."ID"))',
+                $includeAlias,
+                $joinInfo['leftTable'],
+                $anyAlias,
+                $anyAlias,
+                $joinInfo['parentField'],
+                $joinInfo['rightTable'],
+            ) => self::VISIBILITY_INCLUDE,
             sprintf('VisibilityMode = ? AND %s.ID IS NULL', $excludeAlias) => self::VISIBILITY_EXCLUDE,
         ]);
     }

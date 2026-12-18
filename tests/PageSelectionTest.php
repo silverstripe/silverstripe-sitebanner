@@ -72,6 +72,31 @@ class PageSelectionTest extends SapphireTest
         self::assertEquals(3, TemplateProvider::getSiteBanners(4)->count());
     }
 
+    public function testIncludeWithNoPagesVisibleEverywhere(): void
+    {
+        PageSelectionExtension::config()->set('enabled', true);
+
+        $banner = SiteBanner::create([
+            'Content' => '<p>Include banner</p>',
+            'VisibilityMode' => 'include',
+        ]);
+        $banner->write();
+
+        // With no pages selected, the banner is visible on every page
+        self::assertContains($banner->ID, TemplateProvider::getSiteBanners(3)->column('ID'));
+        self::assertContains($banner->ID, TemplateProvider::getSiteBanners(4)->column('ID'));
+
+        // Once a page is selected, the banner is visible on that page only
+        $pagesRelation = DataObject::getSchema()->manyManyComponent(SiteBanner::class, 'Pages');
+        SQLInsert::create($pagesRelation['join'], [
+            'SiteBannerID' => $banner->ID,
+            'SiteTreeID' => 3,
+        ])->execute();
+
+        self::assertContains($banner->ID, TemplateProvider::getSiteBanners(3)->column('ID'));
+        self::assertNotContains($banner->ID, TemplateProvider::getSiteBanners(4)->column('ID'));
+    }
+
     public function testPagesField(): void
     {
         PageSelectionExtension::config()->set('enabled', false);
