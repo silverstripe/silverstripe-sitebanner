@@ -44,6 +44,13 @@ class PageSelectionExtension extends Extension
     protected const string VISIBILITY_EXCLUDE = 'exclude';
 
     /**
+     * Table aliases for the page relation joins used by the frontend query.
+     */
+    private const string INCLUDE_ALIAS = 'SB_Include';
+    private const string EXCLUDE_ALIAS = 'SB_Exclude';
+    private const string ANY_ALIAS = 'SB_Any';
+
+    /**
      * Enable/disable this extension via config.
      *
      * @config
@@ -268,20 +275,18 @@ class PageSelectionExtension extends Extension
      */
     private function applyIncludeJoin(DataList $query, array $joinInfo, int $pageId): DataList
     {
-        $includeAlias = 'SB_Include';
-
         return $query->leftJoin(
             $joinInfo['leftTable'],
             sprintf(
                 '%s.%s = "%s"."ID" AND "%s".VisibilityMode = ? AND %s.%s = ?',
-                $includeAlias,
+                self::INCLUDE_ALIAS,
                 $joinInfo['parentField'],
                 $joinInfo['rightTable'],
                 $joinInfo['rightTable'],
-                $includeAlias,
+                self::INCLUDE_ALIAS,
                 $joinInfo['childField'],
             ),
-            $includeAlias,
+            self::INCLUDE_ALIAS,
             20,
             [self::VISIBILITY_INCLUDE, $pageId],
         );
@@ -292,20 +297,18 @@ class PageSelectionExtension extends Extension
      */
     private function applyExcludeJoin(DataList $query, array $joinInfo, int $pageId): DataList
     {
-        $excludeAlias = 'SB_Exclude';
-
         return $query->leftJoin(
             $joinInfo['leftTable'],
             sprintf(
                 '%s.%s = "%s"."ID" AND "%s".VisibilityMode = ? AND %s.%s = ?',
-                $excludeAlias,
+                self::EXCLUDE_ALIAS,
                 $joinInfo['parentField'],
                 $joinInfo['rightTable'],
                 $joinInfo['rightTable'],
-                $excludeAlias,
+                self::EXCLUDE_ALIAS,
                 $joinInfo['childField'],
             ),
-            $excludeAlias,
+            self::EXCLUDE_ALIAS,
             20,
             [self::VISIBILITY_EXCLUDE, $pageId],
         );
@@ -316,23 +319,19 @@ class PageSelectionExtension extends Extension
      */
     private function applyVisibilityWhere(DataList $query, array $joinInfo): DataList
     {
-        $includeAlias = 'SB_Include';
-        $excludeAlias = 'SB_Exclude';
-        $anyAlias = 'SB_Any';
-
         return $query->whereAny([
             'VisibilityMode = ?' => self::VISIBILITY_ALL,
             sprintf(
                 'VisibilityMode = ? AND (%s.ID IS NOT NULL ' .
                 'OR NOT EXISTS (SELECT 1 FROM "%s" %s WHERE %s.%s = "%s"."ID"))',
-                $includeAlias,
+                self::INCLUDE_ALIAS,
                 $joinInfo['leftTable'],
-                $anyAlias,
-                $anyAlias,
+                self::ANY_ALIAS,
+                self::ANY_ALIAS,
                 $joinInfo['parentField'],
                 $joinInfo['rightTable'],
             ) => self::VISIBILITY_INCLUDE,
-            sprintf('VisibilityMode = ? AND %s.ID IS NULL', $excludeAlias) => self::VISIBILITY_EXCLUDE,
+            sprintf('VisibilityMode = ? AND %s.ID IS NULL', self::EXCLUDE_ALIAS) => self::VISIBILITY_EXCLUDE,
         ]);
     }
 
